@@ -2,22 +2,23 @@
 #define NETWORK_INTERCEPTORS_LOGGING_INTERCEPTOR_H
 
 #include <functional>
+#include <memory>
 
 #include "interceptor.h"
+#include "../utils/logger.h"
 
 namespace network {
 
 class LoggingInterceptor : public Interceptor {
 public:
-    using Logger = std::function<void(const std::string&)>;
-    
-    explicit LoggingInterceptor(Logger logger = nullptr);
+    explicit LoggingInterceptor(std::shared_ptr<Logger> logger = nullptr);
     Response intercept(Chain& chain) override;
-    
-    void setLogger(Logger logger) { logger_ = std::move(logger); }
-    
+
+    void setLogger(std::shared_ptr<Logger> logger) { logger_ = logger; }
+    std::shared_ptr<Logger> getLogger() const { return logger_; }
+
 private:
-    Logger logger_;
+    std::shared_ptr<Logger> logger_;
 };
 
 }

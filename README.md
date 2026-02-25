@@ -14,6 +14,7 @@ A cross-platform C++ HTTP client library designed to provide robust networking c
 - Built-in retry mechanism
 - Request/response caching support
 - Thread-safe design for concurrent requests
+- **Advanced logging system** with multiple log levels and platform-specific sinks
 
 ## Architecture
 
@@ -30,6 +31,44 @@ The library uses a layered architecture:
 │   Transports    │
 │    (CPR/Curl)   │
 └─────────────────┘
+```
+
+## Logging System
+
+The library now includes an advanced logging system with:
+- Multiple log levels (DEBUG, INFO, WARN, ERROR, FATAL)
+- Platform-specific log sinks (Android's logcat, standard console, etc.)
+- Thread-safe logging
+- Centralized logger management
+- Configurable log format with timestamps and thread IDs
+
+### Using the Logging System
+
+```cpp
+#include "network_client.h"
+
+using namespace network;
+
+int main() {
+    // Get a logger instance
+    auto logger = Logger::getInstance("MyApp.Network");
+
+    // Set log level (default is INFO)
+    logger->setLogLevel(LogLevel::DEBUG);
+
+    // Use logging macros
+    NETWORK_LOG_DEBUG(logger, "Debug message");
+    NETWORK_LOG_INFO(logger, "Info message");
+    NETWORK_LOG_WARN(logger, "Warning message");
+    NETWORK_LOG_ERROR(logger, "Error message");
+    NETWORK_LOG_FATAL(logger, "Fatal message");
+
+    // Assign logger to NetworkClient
+    NetworkClient client;
+    client.setLogger(logger);
+
+    return 0;
+}
 ```
 
 ## Cross-Platform Compatibility
@@ -51,29 +90,12 @@ The library uses a platform abstraction layer for file locking operations:
 - **Windows**: Uses `LockFileEx()` API
 - **Android/iOS/HarmonyOS**: Uses appropriate platform-specific locking
 
-## Building
+## Build System Improvements
 
-### Prerequisites
-
-- C++17 compatible compiler
-- CMake 3.20 or higher
-- Git (for dependency fetching)
-
-### Build Instructions
-
-```bash
-mkdir build
-cd build
-cmake ..
-make
-```
-
-### Dependencies
-
-The library automatically fetches its dependencies using CMake's FetchContent module:
-
-- **libcpr**: C++ Requests library (based on libcurl)
-- **nlohmann/json**: JSON manipulation library
+- Improved CMake configuration with better dependency management
+- Enhanced error handling and logging throughout the codebase
+- More robust exception handling in critical paths
+- Added comprehensive cookie loading/saving logging
 
 ## Usage Examples
 
@@ -85,7 +107,12 @@ The library automatically fetches its dependencies using CMake's FetchContent mo
 using namespace network;
 
 int main() {
+    // Create logger instance
+    auto logger = Logger::getInstance("NetworkExample");
+    logger->setLogLevel(LogLevel::DEBUG);
+
     NetworkClient client;
+    client.setLogger(logger);
 
     Request request("https://api.example.com/users");
     request.method(HttpMethod::GET);
@@ -111,22 +138,13 @@ int main() {
 
 using namespace network;
 
-class LoggingInterceptor : public Interceptor {
-public:
-    Response intercept(Chain& chain) override {
-        auto& request = chain.request();
-        std::cout << "Sending request to: " << request.url().toString() << std::endl;
-
-        Response response = chain.proceed(request);
-        std::cout << "Received response: " << response.statusCode() << std::endl;
-
-        return response;
-    }
-};
-
 int main() {
     NetworkClient client;
-    client.addInterceptor(std::make_shared<LoggingInterceptor>());
+
+    // Add logging interceptor with custom logger
+    auto logger = Logger::getInstance("MyInterceptor");
+    auto loggingInterceptor = std::make_shared<LoggingInterceptor>(logger);
+    client.addInterceptor(loggingInterceptor);
 
     Request request("https://api.example.com/data");
     request.method(HttpMethod::GET);
@@ -163,6 +181,9 @@ int main() {
 
     // Set up cookie storage
     client.cookieStore(std::make_shared<FileCookieStore>("cookies.txt"));
+
+    // Set logger
+    client.setLogger(Logger::getInstance("AdvancedExample"));
 
     return 0;
 }
@@ -204,6 +225,7 @@ Link against the static library and ensure dependencies (libcurl) are available 
 - `Interceptor`: Interface for request/response interception
 - `CookieStore`: Interface for cookie persistence
 - `Cache`: Interface for response caching
+- `Logger`: Advanced logging system with multiple log levels
 
 ## Security Considerations
 

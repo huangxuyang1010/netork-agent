@@ -4,6 +4,7 @@
 #include "src/config/network_config.h"
 #include "src/platform/platform_adapters.h"
 #include "src/utils/platform_file_locker.h"
+#include "src/utils/logger.h"
 #include <string>
 #include <map>
 #include <memory>
@@ -273,14 +274,14 @@ private:
 class LoggingInterceptor : public Interceptor {
 public:
     using Logger = std::function<void(const std::string&)>;
-    
-    explicit LoggingInterceptor(Logger logger = nullptr);
+
+    explicit LoggingInterceptor(std::shared_ptr<network::Logger> logger = nullptr);
     Response intercept(Chain& chain) override;
-    
-    void setLogger(Logger logger) { logger_ = std::move(logger); }
-    
+
+    void setLogger(std::shared_ptr<network::Logger> logger) { logger_ = logger; }
+
 private:
-    Logger logger_;
+    std::shared_ptr<network::Logger> logger_;
 };
 
 class Timeouts {
@@ -382,61 +383,65 @@ private:
 class NetworkClient {
 public:
     friend class Chain;
-    
+
     explicit NetworkClient();
     ~NetworkClient();
-    
+
     NetworkClient(const NetworkClient&) = delete;
     NetworkClient& operator=(const NetworkClient&) = delete;
-    
+
     static NetworkClient& getDefault();
-    
+
     Call newCall(const Request& request);
-    
+
     NetworkClient& addInterceptor(InterceptorPtr interceptor);
     NetworkClient& addNetworkInterceptor(InterceptorPtr interceptor);
-    
+
     NetworkClient& cache(CachePtr cache);
     CachePtr cache() const { return cache_; }
-    
+
     NetworkClient& authenticator(AuthenticatorPtr auth) { authenticator_ = auth; return *this; }
     AuthenticatorPtr authenticator() const { return authenticator_; }
-    
+
     NetworkClient& timeouts(const Timeouts& timeouts) { timeouts_ = timeouts; return *this; }
     const Timeouts& timeouts() const { return timeouts_; }
-    
+
     NetworkClient& proxy(const Proxy& proxy) { proxy_ = proxy; return *this; }
     const Proxy& proxy() const { return proxy_; }
-    
+
     NetworkClient& sslConfig(const SslConfig& ssl) { sslConfig_ = ssl; return *this; }
     const SslConfig& sslConfig() const { return sslConfig_; }
-    
+
     NetworkClient& followRedirects(bool follow) { followRedirects_ = follow; return *this; }
     bool followRedirects() const { return followRedirects_; }
-    
+
     NetworkClient& maxRedirects(int max) { maxRedirects_ = max; return *this; }
     int maxRedirects() const { return maxRedirects_; }
-    
+
     NetworkClient& maxConcurrentRequests(int max) { maxConcurrent_ = max; return *this; }
     int maxConcurrentRequests() const { return maxConcurrent_; }
-    
+
     NetworkClient& maxHostConcurrentRequests(int max) { maxHostConcurrent_ = max; return *this; }
     int maxHostConcurrentRequests() const { return maxHostConcurrent_; }
-    
+
     std::unique_ptr<NetworkClient> newBuilder();
-    
+
     NetworkClient& addCookie(const std::string& name, const std::string& value);
     std::string getCookie(const std::string& name) const;
     void clearCookies();
-    
+
     NetworkClient& cookieStore(CookieStorePtr store);
     CookieStorePtr cookieStore() const { return cookieStore_; }
     NetworkClient& loadCookies();
     NetworkClient& saveCookies();
-    
+
     Response sendRequest(const Request& request);
     Response processResponse(const Response& response, const Request& originalRequest);
-    
+
+    // Logging functionality
+    NetworkClient& setLogger(std::shared_ptr<network::Logger> logger) { logger_ = logger; return *this; }
+    std::shared_ptr<network::Logger> getLogger() const { return logger_; }
+
 private:
     std::vector<InterceptorPtr> interceptors_;
     std::vector<InterceptorPtr> networkInterceptors_;
@@ -449,14 +454,16 @@ private:
     int maxRedirects_ = 20;
     int maxConcurrent_ = 64;
     int maxHostConcurrent_ = 5;
-    
+
     std::map<std::string, std::string> cookies_;
     CookieStorePtr cookieStore_;
-    
+
     std::atomic<int> currentRequests_{0};
     std::map<std::string, std::atomic<int>> hostRequests_;
-    
+
     std::atomic<bool> cancelled_{false};
+
+    std::shared_ptr<network::Logger> logger_;
 };
 
 class JsonResponseParser {

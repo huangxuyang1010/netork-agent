@@ -8,23 +8,24 @@
 
 namespace network {
 
-LoggingInterceptor::LoggingInterceptor(Logger logger) : logger_(logger) {
+LoggingInterceptor::LoggingInterceptor(std::shared_ptr<Logger> logger) : logger_(logger) {
     if (!logger_) {
-        logger_ = [](const std::string& msg) { std::cout << msg << std::endl; };
+        logger_ = Logger::getInstance("NetworkClient.LoggingInterceptor");
     }
 }
 
 Response LoggingInterceptor::intercept(Chain& chain) {
     auto& request = chain.request();
-    logger_("Sending request: " + request.url().toString() + " [" + methodToString(request.method()) + "]");
-    
+    NETWORK_LOG_DEBUG(logger_, "Sending request: " + request.url().toString() + " [" + methodToString(request.method()) + "]");
+
     auto startTime = std::chrono::steady_clock::now();
     Response response = chain.proceed(request);
     auto endTime = std::chrono::steady_clock::now();
-    
+
     auto duration = std::chrono::duration_cast<std::chrono::milliseconds>(endTime - startTime).count();
-    logger_("Received response: " + std::to_string(response.statusCode()) + " in " + std::to_string(duration) + "ms");
-    
+    NETWORK_LOG_DEBUG(logger_, "Received response: " + std::to_string(response.statusCode()) +
+                                " in " + std::to_string(duration) + "ms");
+
     return response;
 }
 
