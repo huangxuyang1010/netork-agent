@@ -1,0 +1,14 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(cmake:*)",
+      "Bash(rm:*)",
+      "Bash(cd build:*)",
+      "Bash(make:*)",
+      "Bash(ls:*)",
+      "Bash(./netork_agent:*)",
+      "Bash(git add:*)",
+      "Bash(git reset:*)"
+    ]
+  }
+}
