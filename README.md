@@ -15,6 +15,7 @@ A cross-platform C++ HTTP client library designed to provide robust networking c
 - Request/response caching support
 - Thread-safe design for concurrent requests
 - **Advanced logging system** with multiple log levels and platform-specific sinks
+- **Unified interface bindings** for Android (AAR) and iOS (Framework)
 
 ## Architecture
 
@@ -32,6 +33,22 @@ The library uses a layered architecture:
 │    (CPR/Curl)   │
 └─────────────────┘
 ```
+
+## Unified Interface Bindings
+
+The library provides standardized bindings for mobile platforms:
+
+### Android (AAR)
+- Java/Kotlin API with familiar Retrofit-like interface
+- JNI wrapper for native C++ performance
+- Full support for coroutines and async/await
+- Built with Android Studio/Gradle compatibility
+
+### iOS (Framework)
+- Swift/Objective-C API with native feel
+- Objective-C++ wrapper for C++ core
+- CocoaPods support for easy integration
+- Framework distribution for minimal integration effort
 
 ## Logging System
 
@@ -131,6 +148,49 @@ int main() {
 }
 ```
 
+### Using the Unified Interface Bindings
+
+#### Android (Java/Kotlin)
+```kotlin
+// In your Android app
+val client = NetworkClient()
+val response = client.performGet(
+    "https://api.example.com/data",
+    mapOf("User-Agent" to "MyApp/1.0")
+)
+
+// Or with async
+client.performGetAsync("https://api.example.com/data",
+    headers = mapOf("User-Agent" to "MyApp/1.0"),
+    callback = object : HttpResponseDelegate {
+        override fun onSuccess(data: ByteArray, headers: Map<String, String>, statusCode: Int) {
+            // Handle success
+        }
+
+        override fun onFailure(error: Exception) {
+            // Handle error
+        }
+    })
+```
+
+#### iOS (Swift)
+```swift
+// In your iOS app
+let client = NetworkClient()
+let response = try client.performGet(
+    "https://api.example.com/data",
+    headers: ["User-Agent": "MyApp/1.0"]
+)
+
+// Or with async
+client.performGet("https://api.example.com/data",
+    headers: ["User-Agent": "MyApp/1.0"]) { data, headers, statusCode in
+    // Handle response
+} onError: { error in
+    // Handle error
+}
+```
+
 ### Request with Custom Interceptors
 
 ```cpp
@@ -204,11 +264,19 @@ make test
 
 ### For Android Applications
 
-Add the library to your Android project by building it as a static library and linking it with your application.
+Include the AAR in your Android project. The library provides a familiar Java/Kotlin API with Retrofit-like patterns:
+
+1. Add the AAR as a dependency
+2. Use the NetworkClient API in your Java/Kotlin code
+3. Leverage the async/await support for coroutine integration
 
 ### For iOS Applications
 
-Include the library in your Xcode project, ensuring all dependencies are properly linked.
+Include the Framework in your iOS project. The library provides native-feeling Swift/Objective-C APIs:
+
+1. Add the Framework to your Xcode project
+2. Import NetworkClient in your Swift/Objective-C files
+3. Use the API as you would any native networking library
 
 ### For Windows Applications
 
