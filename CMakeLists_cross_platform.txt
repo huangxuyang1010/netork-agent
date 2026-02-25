@@ -1,0 +1,94 @@
+cmake_minimum_required(VERSION 3.20)
+project(network_client)
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_POLICY_VERSION_MINIMUM 3.5)
+
+# Determine platform
+if(WIN32)
+    add_compile_definitions(PLATFORM_WINDOWS)
+    set(PLATFORM_LIBS ws2_32 winmm crypt32 iphlpapi userenv bcrypt)
+elseif(APPLE)
+    add_compile_definitions(PLATFORM_APPLE)
+    # For macOS/iOS, find appropriate frameworks
+    find_library(COREFOUNDATION_FRAMEWORK CoreFoundation)
+    find_library(SYSTEMCONFIGURATION_FRAMEWORK SystemConfiguration)
+    if(COREFOUNDATION_FRAMEWORK AND SYSTEMCONFIGURATION_FRAMEWORK)
+        set(PLATFORM_LIBS ${COREFOUNDATION_FRAMEWORK} ${SYSTEMCONFIGURATION_FRAMEWORK})
+    endif()
+elseif(ANDROID)
+    add_compile_definitions(PLATFORM_ANDROID)
+    set(PLATFORM_LIBS log)
+else()
+    # Unix/Linux platforms
+    add_compile_definitions(PLATFORM_UNIX)
+    set(PLATFORM_LIBS pthread)
+endif()
+
+include(FetchContent)
+
+FetchContent_Declare(
+  nlohmann_json
+  GIT_REPOSITORY https://github.com/nlohmann/json.git
+  GIT_TAG        v3.10.5
+)
+set(nlohmann_json_SKIP_GIT_INSTALL ON)
+FetchContent_MakeAvailable(nlohmann_json)
+
+FetchContent_Declare(
+  cpr
+  GIT_REPOSITORY https://github.com/libcpr/cpr.git
+  GIT_TAG        1.10.5
+)
+FetchContent_MakeAvailable(cpr)
+
+# Main library
+add_library(network_client STATIC
+    network_client.h
+    network_client.cpp
+    src/utils/platform_file_locker.h
+)
+
+target_include_directories(network_client PUBLIC
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${nlohmann_json_INCLUDE_DIRS}
+)
+
+target_link_libraries(network_client PRIVATE
+    cpr::cpr
+    nlohmann_json::nlohmann_json
+    ${PLATFORM_LIBS}
+)
+
+# Main executable
+add_executable(netork_agent
+    main.cpp
+)
+
+target_link_libraries(netork_agent
+    PRIVATE
+    network_client
+)
+
+target_include_directories(netork_agent PRIVATE
+    ${nlohmann_json_SOURCE_DIR}/single_include
+)
+
+# Export targets for easy inclusion in other projects
+install(TARGETS network_client
+    EXPORT network_client_targets
+    LIBRARY DESTINATION lib
+    ARCHIVE DESTINATION lib
+    RUNTIME DESTINATION bin
+)
+
+install(EXPORT network_client_targets
+    FILE network_client-config.cmake
+    NAMESPACE network_client::
+    DESTINATION lib/cmake/network_client
+)
+
+install(FILES network_client.h
+    DESTINATION include
+)

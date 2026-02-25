@@ -8,7 +8,12 @@
       "Bash(ls:*)",
       "Bash(./netork_agent:*)",
       "Bash(git add:*)",
-      "Bash(git reset:*)"
+      "Bash(git reset:*)",
+      "Bash(gh repo:*)",
+      "Bash(git config:*)",
+      "Bash(gh auth:*)",
+      "Bash(mkdir:*)",
+      "Bash(wait:*)"
     ]
   }
 }

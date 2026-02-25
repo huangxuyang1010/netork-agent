@@ -1,6 +1,9 @@
 #ifndef NETWORK_CLIENT_H
 #define NETWORK_CLIENT_H
 
+#include "src/config/network_config.h"
+#include "src/platform/platform_adapters.h"
+#include "src/utils/platform_file_locker.h"
 #include <string>
 #include <map>
 #include <memory>
@@ -207,25 +210,25 @@ class FileCookieStore : public CookieStore {
 public:
     explicit FileCookieStore(const std::string& filePath);
     ~FileCookieStore() override;
-    
+
     std::vector<Cookie> getCookies() override;
     void setCookie(const Cookie& cookie) override;
     void setCookies(const std::vector<Cookie>& cookies) override;
     void clearCookies() override;
     void clearExpiredCookies() override;
-    
+
     void loadFromFile();
     void saveToFile();
-    
+
 private:
     std::string filePath_;
     std::vector<Cookie> cookies_;
     std::mutex mutex_;
     bool needsFlush_ = false;
-    
+
     bool acquireLock(bool write);
     void releaseLock();
-    int lockFile_ = -1;
+    int lockHandle_;
 };
 
 class Chain;
