@@ -44,6 +44,9 @@ typedef struct {
     char** headers_keys;    // Array of header names
     char** headers_values;  // Array of header values
     int headers_count;
+    char* body_string;      // Response body as string
+    uint8_t* body_bytes;    // Response body as bytes
+    int body_size;          // Size of response body
 } http_response_info_t;
 
 // Callback function type for async requests

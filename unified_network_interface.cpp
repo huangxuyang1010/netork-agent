@@ -183,10 +183,22 @@ network_result_t network_perform_request(network_client_handle_t client,
             try {
                 auto j_headers = nlohmann::json::parse(headers_json);
                 for (auto& [key, value] : j_headers.items()) {
-                    request.headers().set(key, value.get<std::string>());
+                    if (value.is_string()) {
+                        request.headers().set(key, value.get<std::string>());
+                    } else {
+                        // Convert non-string values to string
+                        request.headers().set(key, value.dump());
+                    }
                 }
+            } catch (const nlohmann::json::parse_error& e) {
+                NETWORK_LOG_WARN(network::Logger::getInstance("UnifiedNetworkInterface"),
+                    "Failed to parse headers JSON: " + std::string(e.what()));
+            } catch (const std::exception& e) {
+                NETWORK_LOG_WARN(network::Logger::getInstance("UnifiedNetworkInterface"),
+                    "Unexpected error parsing headers JSON: " + std::string(e.what()));
             } catch (...) {
-                // If JSON parsing fails, continue without headers
+                NETWORK_LOG_WARN(network::Logger::getInstance("UnifiedNetworkInterface"),
+                    "Unknown error parsing headers JSON");
             }
         }
 
@@ -207,6 +219,19 @@ network_result_t network_perform_request(network_client_handle_t client,
         out_response->status_message = strdup(response.statusMessage().c_str());
         out_response->url = strdup(response.url().c_str());
         out_response->elapsed_ms = response.elapsedMilliseconds();
+
+        // Set response body
+        std::string responseBody = response.bodyString();
+        out_response->body_size = responseBody.length();
+        if (!responseBody.empty()) {
+            out_response->body_string = strdup(responseBody.c_str());
+            out_response->body_bytes = (uint8_t*)malloc(responseBody.length() * sizeof(uint8_t));
+            memcpy(out_response->body_bytes, responseBody.c_str(), responseBody.length());
+        } else {
+            out_response->body_string = nullptr;
+            out_response->body_bytes = nullptr;
+            out_response->body_size = 0;
+        }
 
         // Copy headers
         out_response->headers_count = 0;
@@ -264,10 +289,22 @@ network_result_t network_perform_request_async(network_client_handle_t client,
             try {
                 auto j_headers = nlohmann::json::parse(headers_json);
                 for (auto& [key, value] : j_headers.items()) {
-                    request.headers().set(key, value.get<std::string>());
+                    if (value.is_string()) {
+                        request.headers().set(key, value.get<std::string>());
+                    } else {
+                        // Convert non-string values to string
+                        request.headers().set(key, value.dump());
+                    }
                 }
+            } catch (const nlohmann::json::parse_error& e) {
+                NETWORK_LOG_WARN(network::Logger::getInstance("UnifiedNetworkInterface"),
+                    "Failed to parse headers JSON: " + std::string(e.what()));
+            } catch (const std::exception& e) {
+                NETWORK_LOG_WARN(network::Logger::getInstance("UnifiedNetworkInterface"),
+                    "Unexpected error parsing headers JSON: " + std::string(e.what()));
             } catch (...) {
-                // If JSON parsing fails, continue without headers
+                NETWORK_LOG_WARN(network::Logger::getInstance("UnifiedNetworkInterface"),
+                    "Unknown error parsing headers JSON");
             }
         }
 
@@ -290,6 +327,19 @@ network_result_t network_perform_request_async(network_client_handle_t client,
             resp_info.status_message = strdup(response.statusMessage().c_str());
             resp_info.url = strdup(response.url().c_str());
             resp_info.elapsed_ms = response.elapsedMilliseconds();
+
+            // Set response body
+            std::string responseBody = response.bodyString();
+            resp_info.body_size = responseBody.length();
+            if (!responseBody.empty()) {
+                resp_info.body_string = strdup(responseBody.c_str());
+                resp_info.body_bytes = (uint8_t*)malloc(responseBody.length() * sizeof(uint8_t));
+                memcpy(resp_info.body_bytes, responseBody.c_str(), responseBody.length());
+            } else {
+                resp_info.body_string = nullptr;
+                resp_info.body_bytes = nullptr;
+                resp_info.body_size = 0;
+            }
 
             // Set headers
             resp_info.headers_count = 0;
@@ -360,6 +410,14 @@ void network_free_response(http_response_info_t* response) {
             free(response->url);
             response->url = nullptr;
         }
+        if (response->body_string) {
+            free(response->body_string);
+            response->body_string = nullptr;
+        }
+        if (response->body_bytes) {
+            free(response->body_bytes);
+            response->body_bytes = nullptr;
+        }
         if (response->headers_keys) {
             for (int i = 0; i < response->headers_count; i++) {
                 free(response->headers_keys[i]);
@@ -379,15 +437,30 @@ void network_free_response(http_response_info_t* response) {
 }
 
 char* network_get_response_body_string(const http_response_info_t* response) {
-    // Note: This function would need access to the original response body
-    // which is currently stored in the C++ response object
-    // This implementation assumes we have a way to access the response body
-    return nullptr; // Placeholder
+    if (!response || !response->body_string) {
+        return nullptr;
+    }
+    // 返回复制的字符串，由调用者负责释放
+    return strdup(response->body_string);
 }
 
 uint8_t* network_get_response_body_bytes(const http_response_info_t* response, int* out_length) {
-    *out_length = 0;
-    return nullptr; // Placeholder
+    if (!response || !response->body_bytes || !out_length) {
+        if (out_length) {
+            *out_length = 0;
+        }
+        return nullptr;
+    }
+
+    // 设置长度
+    *out_length = response->body_size;
+
+    // 分配新内存并复制数据，让调用者负责释放
+    uint8_t* result = (uint8_t*)malloc(response->body_size * sizeof(uint8_t));
+    if (result) {
+        memcpy(result, response->body_bytes, response->body_size);
+    }
+    return result;
 }
 
 network_result_t network_set_cookie(network_client_handle_t client,

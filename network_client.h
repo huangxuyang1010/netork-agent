@@ -61,21 +61,23 @@ class Url {
 public:
     Url() = default;
     explicit Url(const std::string& url);
-    
+
     std::string scheme() const { return scheme_; }
     std::string host() const { return host_; }
     int port() const { return port_; }
     std::string path() const { return path_; }
     std::string query() const { return query_; }
     std::string toString() const;
-    
+
     void scheme(const std::string& s) { scheme_ = s; }
     void host(const std::string& h) { host_ = h; }
     void port(int p) { port_ = p; }
     void path(const std::string& p) { path_ = p; }
     void query(const std::string& q) { query_ = q; }
-    
+
 private:
+    static int getDefaultPortForScheme(const std::string& scheme);
+
     std::string scheme_;
     std::string host_;
     int port_ = 80;
@@ -262,13 +264,15 @@ private:
 
 class RetryInterceptor : public Interceptor {
 public:
-    RetryInterceptor(int maxRetries = 3, int retryDelayMs = 1000);
-    
+    RetryInterceptor(int maxRetries = 3, int retryDelayMs = 1000, int maxTotalTimeMs = 60000);
+
     Response intercept(Chain& chain) override;
 
 private:
     int maxRetries_;
     int retryDelayMs_;
+    int maxTotalTimeMs_;
+    std::chrono::steady_clock::time_point startTime_;
 };
 
 class LoggingInterceptor : public Interceptor {
@@ -437,6 +441,11 @@ public:
 
     Response sendRequest(const Request& request);
     Response processResponse(const Response& response, const Request& originalRequest);
+
+    // 辅助函数，用于安全重定向验证
+    bool isValidRedirectLocation(const std::string& originalHost, const std::string& redirectLocation);
+    static bool isIpAddress(const std::string& host);
+    static bool isPrivateAddress(const std::string& ip);
 
     // Logging functionality
     NetworkClient& setLogger(std::shared_ptr<network::Logger> logger) { logger_ = logger; return *this; }
